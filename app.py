@@ -11,6 +11,37 @@ from core.generator import generate_grounded_answer
 
 st.set_page_config(page_title="FetChie", page_icon="💬", layout="centered")
 
+st.markdown(
+    """
+    <style>
+    .linkedin-footer {
+        position: fixed;
+        right: 18px;
+        bottom: 18px;
+        z-index: 9999;
+    }
+    .linkedin-footer a {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 34px;
+        height: 34px;
+        border-radius: 8px;
+        text-decoration: none;
+        transition: opacity 0.15s ease, transform 0.15s ease;
+    }
+    .linkedin-footer a:hover {
+        opacity: 0.78;
+        transform: translateY(-1px);
+    }
+    .linkedin-footer svg {
+        display: block;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
 if "messages" not in st.session_state:
     st.session_state.messages = []
 
@@ -91,3 +122,22 @@ user_input = st.chat_input("Ask something about your uploaded files...")
 if user_input:
     st.session_state.messages.append({"role": "user", "content": user_input})
     st.rerun()
+
+st.markdown(
+    """
+    <div class="linkedin-footer" aria-label="LinkedIn profile">
+      <a href="https://www.linkedin.com/in/srijanabh-bharadwaj"
+         target="_blank"
+         rel="noopener noreferrer"
+         title="LinkedIn: Srijanabh Bharadwaj"
+         aria-label="Open Srijanabh Bharadwaj on LinkedIn">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none"
+             xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect width="24" height="24" rx="4" fill="#0A66C2"/>
+          <path d="M7.2 9.1H4.9V18H7.2V9.1ZM6.05 7.98C6.81 7.98 7.43 7.35 7.43 6.58C7.43 5.81 6.81 5.18 6.05 5.18C5.29 5.18 4.67 5.81 4.67 6.58C4.67 7.35 5.29 7.98 6.05 7.98ZM19.33 13.14C19.33 10.42 17.93 9.08 15.92 9.08C14.62 9.08 13.78 9.78 13.42 10.27V9.1H11.17V18H13.42V13.57C13.42 12.48 13.8 11.43 15.12 11.43C16.42 11.43 16.47 12.67 16.47 13.67V18H18.72V13.14H19.33Z" fill="white"/>
+        </svg>
+      </a>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
