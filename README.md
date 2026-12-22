@@ -1,5 +1,11 @@
 # RAG Document Chat
 
+# Fetchie — RAG Document Chat
+
+**Live Demo:** [https://app-ea405e9b726bad58.up.railway.app/](https://app-ea405e9b726bad58.up.railway.app/)
+
+A Retrieval-Augmented Generation (RAG) chat app for asking grounded questions about PDFs, Word documents, text files, Markdown files, and spreadsheets.
+
 A local Retrieval-Augmented Generation (RAG) chat app for asking grounded questions about PDFs, Word documents, text files, Markdown files, and spreadsheets.
 
 The app uses:
@@ -74,9 +80,11 @@ Set-Location "C:\Users\USER\Desktop\RAG\rag_app"
 .\.venv\Scripts\Activate.ps1
 python -m streamlit run app.py
 ```
-Open  through link [https://app-ea405e9b726bad58.up.railway.app/]  if Streamlit does not open it automatically.
+
 
 Open [http://127.0.0.1:8501](http://127.0.0.1:8501) if Streamlit does not open it automatically.
+
+
 
 ## Using the app
 
