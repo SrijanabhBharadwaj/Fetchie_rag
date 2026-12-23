@@ -92,7 +92,8 @@ Open [http://127.0.0.1:8501](http://127.0.0.1:8501) if Streamlit does not open i
 2. Choose **Add to Knowledge Base**.
 3. Review indexed files and chunk counts in the sidebar.
 4. Adjust **Chunks per answer** to control retrieval depth.
-5. Ask a question in the chat.
+5. Adjust **Vector search weight** to balance semantic vector search and exact BM25 keyword search.
+6. Ask a question in the chat.
 
 Supported file types:
 
@@ -112,6 +113,8 @@ The app includes filename and chunk details under **Sources used** for each answ
 - Encrypted, corrupted, unsupported, and empty file warnings
 - CSV, XLSX, and XLS sheet and column information
 - Grounded Gemini answers that avoid unsupported facts
+- Hybrid retrieval using vector similarity and BM25 keyword search
+- Adjustable vector/BM25 search balance
 - New-chat and clear-knowledge-base controls
 
 ## Troubleshooting

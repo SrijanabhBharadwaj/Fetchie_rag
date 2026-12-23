@@ -15,6 +15,7 @@ COLLECTION_NAME = "internship_docs"
 CHUNK_SIZE = 800
 CHUNK_OVERLAP = 150
 DEFAULT_TOP_K = 5
+DEFAULT_VECTOR_WEIGHT = 0.65
 SUPPORTED_EXTENSIONS = {".pdf", ".docx", ".txt", ".md", ".csv", ".xlsx", ".xls"}
 
 

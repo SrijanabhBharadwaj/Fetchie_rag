@@ -1,5 +1,5 @@
 import streamlit as st
-from core.config import DEFAULT_TOP_K, SUPPORTED_EXTENSIONS
+from core.config import DEFAULT_TOP_K, DEFAULT_VECTOR_WEIGHT, SUPPORTED_EXTENSIONS
 from core.loaders import load_uploaded_file
 from core.vectorstore import (
     upsert_document,
@@ -71,6 +71,14 @@ with st.sidebar:
 
     st.divider()
     top_k = st.slider("Chunks per answer (top_k)", min_value=1, max_value=10, value=DEFAULT_TOP_K)
+    vector_weight = st.slider(
+        "Vector search weight",
+        min_value=0.0,
+        max_value=1.0,
+        value=DEFAULT_VECTOR_WEIGHT,
+        step=0.05,
+        help="Higher values favor semantic/vector search. Lower values favor exact keyword/BM25 search.",
+    )
 
     sources = list_indexed_sources()
     st.caption(f"Indexed files: {len(sources)} | Total chunks: {sum(sources.values())}")
@@ -109,7 +117,11 @@ if st.session_state.messages and st.session_state.messages[-1]["role"] == "user"
     last_q = st.session_state.messages[-1]["content"]
     with st.chat_message("assistant"):
         with st.status("Searching documents & drafting answer...", expanded=False):
-            chunks = query_chunks(last_q, top_k=top_k)
+            chunks = query_chunks(
+                last_q,
+                top_k=top_k,
+                vector_weight=vector_weight,
+            )
             answer = generate_grounded_answer(last_q, chunks)
         st.markdown(answer)
         if chunks:

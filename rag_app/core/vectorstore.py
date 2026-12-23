@@ -1,5 +1,7 @@
 import hashlib
+import re
 import chromadb
+from rank_bm25 import BM25Okapi
 from sentence_transformers import SentenceTransformer
 from core.config import (
     CHROMA_DIR,
@@ -57,24 +59,89 @@ def upsert_document(filename: str, raw_bytes: bytes, text: str) -> int:
     return len(chunks)
 
 
-def query_chunks(question: str, top_k: int = 5) -> list[dict]:
+def query_chunks(question: str, top_k: int = 5, vector_weight: float = 0.65) -> list[dict]:
     col = get_collection()
-    if col.count() == 0:
+    count = col.count()
+    if count == 0:
         return []
 
-    q_emb = get_embedder().encode([question], normalize_embeddings=True).tolist()
-    res = col.query(query_embeddings=q_emb, n_results=min(top_k, col.count()))
+    vector_weight = min(1.0, max(0.0, vector_weight))
+    bm25_weight = 1.0 - vector_weight
+    candidate_count = min(count, max(top_k * 3, top_k))
 
-    docs = res.get("documents", [[]])[0]
-    metas = res.get("metadatas", [[]])[0]
-    return [
-        {
-            "source": (meta or {}).get("source", "unknown"),
-            "chunk_id": (meta or {}).get("chunk_id", -1),
+    q_emb = get_embedder().encode([question], normalize_embeddings=True).tolist()
+    vector_result = col.query(
+        query_embeddings=q_emb,
+        n_results=candidate_count,
+    )
+
+    vector_docs = vector_result.get("documents", [[]])[0]
+    vector_metas = vector_result.get("metadatas", [[]])[0]
+    candidates: dict[tuple[str, int, str], dict] = {}
+    vector_ranking: list[tuple[str, int, str]] = []
+
+    for doc, meta in zip(vector_docs, vector_metas):
+        metadata = meta or {}
+        source = metadata.get("source", "unknown")
+        chunk_id = metadata.get("chunk_id", -1)
+        key = (str(source), int(chunk_id), doc)
+        vector_ranking.append(key)
+        candidates[key] = {
+            "source": source,
+            "chunk_id": chunk_id,
             "text": doc,
         }
-        for doc, meta in zip(docs, metas)
-    ]
+
+    all_data = col.get(include=["documents", "metadatas"])
+    all_docs = all_data.get("documents", [])
+    all_metas = all_data.get("metadatas", [])
+    bm25_ranking: list[tuple[str, int, str]] = []
+
+    if all_docs:
+        tokenized_corpus = [_bm25_tokens(doc) for doc in all_docs]
+        bm25 = BM25Okapi(tokenized_corpus)
+        bm25_scores = bm25.get_scores(_bm25_tokens(question))
+        bm25_order = sorted(
+            range(len(all_docs)),
+            key=lambda index: (-float(bm25_scores[index]), index),
+        )
+
+        for index in bm25_order:
+            doc = all_docs[index]
+            metadata = all_metas[index] if index < len(all_metas) else {}
+            metadata = metadata or {}
+            source = metadata.get("source", "unknown")
+            chunk_id = metadata.get("chunk_id", -1)
+            key = (str(source), int(chunk_id), doc)
+            bm25_ranking.append(key)
+            candidates.setdefault(key, {
+                "source": source,
+                "chunk_id": chunk_id,
+                "text": doc,
+            })
+
+    fused_scores: dict[tuple[str, int, str], float] = {}
+    rank_constant = 60
+
+    for rank, key in enumerate(vector_ranking, start=1):
+        fused_scores[key] = fused_scores.get(key, 0.0) + (
+            vector_weight / (rank_constant + rank)
+        )
+
+    for rank, key in enumerate(bm25_ranking, start=1):
+        fused_scores[key] = fused_scores.get(key, 0.0) + (
+            bm25_weight / (rank_constant + rank)
+        )
+
+    ranked_keys = sorted(
+        fused_scores,
+        key=lambda key: (-fused_scores[key], key),
+    )
+    return [candidates[key] for key in ranked_keys[:top_k]]
+
+
+def _bm25_tokens(text: str) -> list[str]:
+    return re.findall(r"[A-Za-z0-9]+(?:'[A-Za-z0-9]+)?", text.lower())
 
 
 def list_indexed_sources() -> dict[str, int]:
