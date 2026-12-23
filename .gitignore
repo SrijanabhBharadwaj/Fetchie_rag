@@ -1,0 +1,8 @@
+﻿.env
+.venv/
+__pycache__/
+**/__pycache__/
+*.pyc
+chroma_db/
+test_chroma_probe/
+.vscode/
