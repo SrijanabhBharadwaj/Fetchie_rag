@@ -24,8 +24,10 @@ def load_uploaded_file(uploaded_file) -> tuple[str, str | None]:
             reader = PdfReader(io.BytesIO(raw))
             if reader.is_encrypted:
                 try:
-                    reader.decrypt("")
+                    decrypt_status = reader.decrypt("")
                 except Exception:
+                    return "", "PDF is encrypted or password-protected."
+                if not decrypt_status:
                     return "", "PDF is encrypted or password-protected."
             pages = [(page.extract_text() or "").strip() for page in reader.pages]
             text = "\n\n".join(p for p in pages if p)
@@ -44,11 +46,18 @@ def load_uploaded_file(uploaded_file) -> tuple[str, str | None]:
 
         if suffix == ".csv":
             df = pd.read_csv(io.BytesIO(raw))
-            return _dataframe_to_text("CSV", df), None
+            chunks = build_sheet_chunks(df, uploaded_file.name, "CSV")
+            text = "\n\n".join(chunk_text for chunk_text, _ in chunks)
+            return (text, None) if text else ("", "CSV has no rows.")
 
         if suffix in {".xlsx", ".xls"}:
             sheets = pd.read_excel(io.BytesIO(raw), sheet_name=None)
-            parts = [_dataframe_to_text(f"Sheet: {name}", df) for name, df in sheets.items()]
+            parts = []
+            for name, df in sheets.items():
+                if df.empty:
+                    continue
+                chunks = build_sheet_chunks(df, uploaded_file.name, str(name))
+                parts.extend(chunk_text for chunk_text, _ in chunks)
             text = "\n\n".join(p for p in parts if p.strip())
             return (text, None) if text else ("", "Spreadsheet has no rows.")
 
@@ -68,8 +77,6 @@ def _dataframe_to_text(label: str, df: pd.DataFrame) -> str:
             lines.append(f"Row {idx + 1}: " + "; ".join(pairs))
     return "\n".join(lines)
 
-import pandas as pd
-
 
 def classify_doc_type(filename: str) -> str:
     name = filename.lower()
@@ -83,17 +90,31 @@ def classify_doc_type(filename: str) -> str:
 
 
 def build_sheet_chunks(df: pd.DataFrame, filename: str, sheet_name: str) -> list[tuple[str, dict]]:
+    if df.empty:
+        return []
+
     doc_type = classify_doc_type(filename)
     chunks: list[tuple[str, dict]] = []
 
     # 1. Rollup chunk for hybrid/overview questions
     summary_parts = [
-        f"[{filename} | {sheet_name}] {len(df)} rows, columns: {', '.join(map(str, df.columns))}."
+        f"[{filename} | {sheet_name}] (type={doc_type}) {len(df)} rows, columns: {', '.join(map(str, df.columns))}."
     ]
     for col in df.select_dtypes(include="number").columns:
         s = df[col].dropna()
         if not s.empty:
-            summary_parts.append(f"{col}: min={s.min():,.0f}, avg={s.mean():,.2f}, max={s.max():,.0f}, sum={s.sum():,.0f}.")
+            summary_parts.append(
+                f"{col}: min={s.min():,.0f}, avg={s.mean():,.2f}, max={s.max():,.0f}, sum={s.sum():,.0f}."
+            )
+
+    # Note blank/NaN cells on Summary sheets so the LLM doesn't guess
+    if "summary" in sheet_name.lower():
+        empty_count = int(df.isna().sum().sum())
+        if empty_count > 0:
+            summary_parts.append(
+                f"Note: {empty_count} blank/NaN cell(s) detected in this summary sheet."
+            )
+
     chunks.append((
         " ".join(summary_parts),
         {"source": filename, "sheet": sheet_name, "doc_type": doc_type, "chunk_kind": "rollup"},
@@ -106,8 +127,15 @@ def build_sheet_chunks(df: pd.DataFrame, filename: str, sheet_name: str) -> list
             continue
         sku = str(row.get("SKU") or row.get("sku") or "")
         chunks.append((
-            " | ".join(pairs),
-            {"source": filename, "sheet": sheet_name, "doc_type": doc_type, "chunk_kind": "row", "row_index": int(idx), "sku": sku},
+            f"[{sheet_name} | Row {idx + 1}] " + " | ".join(pairs),
+            {
+                "source": filename,
+                "sheet": sheet_name,
+                "doc_type": doc_type,
+                "chunk_kind": "row",
+                "row_index": int(idx),
+                "sku": sku,
+            },
         ))
 
     return chunks
