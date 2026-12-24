@@ -67,3 +67,47 @@ def _dataframe_to_text(label: str, df: pd.DataFrame) -> str:
         if pairs:
             lines.append(f"Row {idx + 1}: " + "; ".join(pairs))
     return "\n".join(lines)
+
+import pandas as pd
+
+
+def classify_doc_type(filename: str) -> str:
+    name = filename.lower()
+    if any(k in name for k in ("catalog", "sku", "inventory", "product", "merch")):
+        return "catalog"
+    if any(k in name for k in ("size", "chart", "fit", "measurement")):
+        return "size_guide"
+    if any(k in name for k in ("return", "refund", "exchange", "sop", "policy", "shipping")):
+        return "returns_sop"
+    return "general"
+
+
+def build_sheet_chunks(df: pd.DataFrame, filename: str, sheet_name: str) -> list[tuple[str, dict]]:
+    doc_type = classify_doc_type(filename)
+    chunks: list[tuple[str, dict]] = []
+
+    # 1. Rollup chunk for hybrid/overview questions
+    summary_parts = [
+        f"[{filename} | {sheet_name}] {len(df)} rows, columns: {', '.join(map(str, df.columns))}."
+    ]
+    for col in df.select_dtypes(include="number").columns:
+        s = df[col].dropna()
+        if not s.empty:
+            summary_parts.append(f"{col}: min={s.min():,.0f}, avg={s.mean():,.2f}, max={s.max():,.0f}, sum={s.sum():,.0f}.")
+    chunks.append((
+        " ".join(summary_parts),
+        {"source": filename, "sheet": sheet_name, "doc_type": doc_type, "chunk_kind": "rollup"},
+    ))
+
+    # 2. Row chunks so exact SKUs, prices, and stock states survive BM25
+    for idx, row in df.iterrows():
+        pairs = [f"{col}: {val}" for col, val in row.items() if pd.notna(val) and str(val).strip() != ""]
+        if not pairs:
+            continue
+        sku = str(row.get("SKU") or row.get("sku") or "")
+        chunks.append((
+            " | ".join(pairs),
+            {"source": filename, "sheet": sheet_name, "doc_type": doc_type, "chunk_kind": "row", "row_index": int(idx), "sku": sku},
+        ))
+
+    return chunks
