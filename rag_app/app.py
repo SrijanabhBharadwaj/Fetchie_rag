@@ -1,105 +1,127 @@
 import streamlit as st
-from core.config import DEFAULT_TOP_K, DEFAULT_VECTOR_WEIGHT, SUPPORTED_EXTENSIONS
-from core.loaders import load_uploaded_file
+from core.config import SUPPORTED_EXTENSIONS
+from core.loaders import classify_doc_type, load_uploaded_file
 from core.vectorstore import (
-    upsert_document,
-    query_chunks,
-    list_indexed_sources,
     clear_collection,
+    get_collection,
+    list_sources,
+    upsert_chunks,
 )
-from core.generator import generate_grounded_answer
+from core.generator import generate_answer
 
-st.set_page_config(page_title="FetChie", page_icon="💬", layout="centered")
+st.set_page_config(page_title="Fetchie", layout="wide")
+st.session_state.setdefault("messages", [])
+st.session_state.setdefault("confirm_reset", False)
 
-if "messages" not in st.session_state:
+collection = get_collection()
+sources = list_sources(collection)
+
+header, actions = st.columns([6, 1])
+header.title("Fetchie")
+header.caption(
+    f"{len(sources)} files · {collection.count()} chunks · Hybrid RRF"
+)
+if actions.button("New Chat", width="stretch"):
     st.session_state.messages = []
+    st.rerun()
 
 with st.sidebar:
-    st.title("Knowledge Base")
-    if st.button("New Chat", width="stretch"):
-        st.session_state.messages = []
-        st.rerun()
-
-    uploaded_files = st.file_uploader(
-        "Upload documents",
-        type=[ext.lstrip(".") for ext in sorted(SUPPORTED_EXTENSIONS)],
+    st.subheader("Upload")
+    files = st.file_uploader(
+        "Documents",
+        type=[ext.lstrip(".") for ext in SUPPORTED_EXTENSIONS],
         accept_multiple_files=True,
+        label_visibility="collapsed",
     )
-
-    if st.button("Add to Knowledge Base", type="primary", width="stretch"):
-        if not uploaded_files:
-            st.warning("Select at least one file first.")
-        else:
-            for uf in uploaded_files:
-                text, err = load_uploaded_file(uf)
-                if err:
-                    st.warning(f"{uf.name}: {err}")
-                    continue
-                count = upsert_document(uf.name, uf.getvalue(), text)
-                st.success(f"{uf.name}: {count} chunks indexed")
+    if st.button(
+        "Add to Knowledge Base",
+        type="primary",
+        width="stretch",
+        disabled=not files,
+    ):
+        for uploaded_file in files:
+            text, err = load_uploaded_file(uploaded_file)
+            if err:
+                st.warning(f"{uploaded_file.name}: {err}")
+                continue
+            doc_type = classify_doc_type(uploaded_file.name)
+            added = upsert_chunks(uploaded_file.name, text, doc_type)
+            st.success(f"{uploaded_file.name} ({added} chunks)")
+        st.rerun()
 
     st.divider()
-    top_k = st.slider("Chunks per answer (top_k)", min_value=1, max_value=10, value=DEFAULT_TOP_K)
-    vector_weight = st.slider(
-        "Vector search weight",
-        min_value=0.0,
-        max_value=1.0,
-        value=DEFAULT_VECTOR_WEIGHT,
-        step=0.05,
-        help="Higher values favor semantic/vector search. Lower values favor exact keyword/BM25 search.",
+    st.subheader("Filters & Search")
+    selected_file = st.selectbox("File", ["All"] + sources)
+    selected_type = st.selectbox(
+        "Type",
+        ["all", "catalog", "returns_sop", "size_guide", "general"],
     )
+    top_k = st.slider("Chunks per answer", 2, 20, 6)
+    vector_weight = st.slider("Vector weight", 0.0, 1.0, 0.5, 0.05)
 
-    sources = list_indexed_sources()
-    st.caption(f"Indexed files: {len(sources)} | Total chunks: {sum(sources.values())}")
-    for name, count in sources.items():
-        st.text(f"• {name} ({count})")
-
-    if sources and st.button("Clear All Data", width="stretch"):
+    st.divider()
+    if not st.session_state.confirm_reset:
+        if st.button("Clear All Data", width="stretch"):
+            st.session_state.confirm_reset = True
+            st.rerun()
+    elif st.button("Confirm Wipe", type="primary", width="stretch"):
         clear_collection()
         st.session_state.messages = []
+        st.session_state.confirm_reset = False
         st.rerun()
 
-st.title("Fetchie🐾")
-st.caption("Ask grounded questions across your uploaded PDFs, docs, notes, and spreadsheets.")
+for message in st.session_state.messages:
+    with st.chat_message(message["role"]):
+        st.markdown(message["content"])
+        if message.get("sources"):
+            with st.expander(f"Sources ({len(message['sources'])})"):
+                for source in message["sources"]:
+                    locator = (
+                        source.get("locator")
+                        or source.get("sheet")
+                        or source.get("page")
+                        or f"chunk {source.get('chunk_id', '?')}"
+                    )
+                    st.write(f"**{source.get('source', 'Unknown')}** · {locator}")
+                    snippet = source.get("snippet") or source.get("text", "")
+                    if snippet:
+                        st.caption(snippet[:240])
 
-if not st.session_state.messages:
-    starters = [
-        "Summarize the uploaded documents",
-        "List key dates, policies, or numbers",
-        "Compare details across the files",
-    ]
-    cols = st.columns(3)
-    for col, prompt_text in zip(cols, starters):
-        if col.button(prompt_text, width="stretch"):
-            st.session_state.messages.append({"role": "user", "content": prompt_text})
-            st.rerun()
+if prompt := st.chat_input("Ask a question..."):
+    st.session_state.messages.append({"role": "user", "content": prompt})
+    with st.chat_message("user"):
+        st.markdown(prompt)
 
-for msg in st.session_state.messages:
-    with st.chat_message(msg["role"]):
-        st.markdown(msg["content"])
-        if msg.get("sources"):
-            with st.expander("Sources used"):
-                for s in msg["sources"]:
-                    st.markdown(f"**{s['source']}** (chunk {s['chunk_id']}): {s['text'][:240]}...")
+    filters = {}
+    if selected_file != "All":
+        filters["source"] = selected_file
+    if selected_type != "all":
+        filters["doc_type"] = selected_type
 
-if st.session_state.messages and st.session_state.messages[-1]["role"] == "user":
-    last_q = st.session_state.messages[-1]["content"]
     with st.chat_message("assistant"):
-        with st.status("Searching documents & drafting answer...", expanded=False):
-            chunks = query_chunks(
-                last_q,
+        with st.spinner("Searching..."):
+            answer, sources_used = generate_answer(
+                question=prompt,
                 top_k=top_k,
                 vector_weight=vector_weight,
+                filters=filters or None,
+                history=st.session_state.messages[-7:-1],
             )
-            answer = generate_grounded_answer(last_q, chunks)
         st.markdown(answer)
-        if chunks:
-            with st.expander("Sources used"):
-                for c in chunks:
-                    st.markdown(f"**{c['source']}** (chunk {c['chunk_id']}): {c['text'][:240]}...")
-        st.session_state.messages.append({"role": "assistant", "content": answer, "sources": chunks})
+        if sources_used:
+            with st.expander(f"Sources ({len(sources_used)})"):
+                for source in sources_used:
+                    locator = (
+                        source.get("locator")
+                        or source.get("sheet")
+                        or source.get("page")
+                        or f"chunk {source.get('chunk_id', '?')}"
+                    )
+                    st.write(f"**{source.get('source', 'Unknown')}** · {locator}")
+                    snippet = source.get("snippet") or source.get("text", "")
+                    if snippet:
+                        st.caption(snippet[:240])
 
-user_input = st.chat_input("Ask something about your uploaded files...")
-if user_input:
-    st.session_state.messages.append({"role": "user", "content": user_input})
-    st.rerun()
+    st.session_state.messages.append(
+        {"role": "assistant", "content": answer, "sources": sources_used}
+    )

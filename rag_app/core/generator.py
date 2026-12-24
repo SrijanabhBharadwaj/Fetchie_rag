@@ -34,3 +34,22 @@ def generate_grounded_answer(question: str, chunks: list[dict]) -> str:
         return (response.text or "Gemini returned no usable answer text.").strip()
     except Exception as exc:
         return f"Gemini API error: {exc}"
+
+
+def generate_answer(
+    question: str,
+    top_k: int = 6,
+    vector_weight: float = 0.5,
+    filters: dict | None = None,
+    history: list[dict] | None = None,
+) -> tuple[str, list[dict]]:
+    from core.vectorstore import query_chunks
+
+    chunks = query_chunks(
+        question,
+        top_k=top_k,
+        vector_weight=vector_weight,
+        filters=filters,
+    )
+    answer = generate_grounded_answer(question, chunks)
+    return answer, chunks

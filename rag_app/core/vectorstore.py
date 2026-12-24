@@ -59,21 +59,66 @@ def upsert_document(filename: str, raw_bytes: bytes, text: str) -> int:
     return len(chunks)
 
 
-def query_chunks(question: str, top_k: int = 5, vector_weight: float = 0.65) -> list[dict]:
+def upsert_chunks(filename: str, text: str, doc_type: str = "general") -> int:
+    chunks = chunk_text(text)
+    if not chunks:
+        return 0
+
+    file_hash = hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
+    ids = [f"{file_hash}_{i}" for i in range(len(chunks))]
+    metadatas = [
+        {
+            "source": filename,
+            "chunk_id": i,
+            "file_hash": file_hash,
+            "doc_type": doc_type,
+        }
+        for i in range(len(chunks))
+    ]
+    embeddings = get_embedder().encode(chunks, normalize_embeddings=True).tolist()
+
+    col = get_collection()
+    col.upsert(ids=ids, documents=chunks, embeddings=embeddings, metadatas=metadatas)
+    return len(chunks)
+
+
+def list_sources(col=None) -> list[str]:
+    col = col or get_collection()
+    if col.count() == 0:
+        return []
+    data = col.get(include=["metadatas"])
+    sources = {
+        (meta or {}).get("source", "unknown")
+        for meta in data.get("metadatas", [])
+    }
+    sources.discard("unknown")
+    return sorted(sources)
+
+
+def query_chunks(
+    question: str,
+    top_k: int = 5,
+    vector_weight: float = 0.65,
+    filters: dict | None = None,
+) -> list[dict]:
     col = get_collection()
     count = col.count()
     if count == 0:
         return []
 
+    filters = filters or {}
     vector_weight = min(1.0, max(0.0, vector_weight))
     bm25_weight = 1.0 - vector_weight
     candidate_count = min(count, max(top_k * 3, top_k))
 
     q_emb = get_embedder().encode([question], normalize_embeddings=True).tolist()
-    vector_result = col.query(
-        query_embeddings=q_emb,
-        n_results=candidate_count,
-    )
+    query_args = {
+        "query_embeddings": q_emb,
+        "n_results": candidate_count,
+    }
+    if filters:
+        query_args["where"] = filters
+    vector_result = col.query(**query_args)
 
     vector_docs = vector_result.get("documents", [[]])[0]
     vector_metas = vector_result.get("metadatas", [[]])[0]
@@ -90,6 +135,8 @@ def query_chunks(question: str, top_k: int = 5, vector_weight: float = 0.65) -> 
             "source": source,
             "chunk_id": chunk_id,
             "text": doc,
+            "locator": f"chunk {chunk_id}",
+            "snippet": doc[:240],
         }
 
     all_data = col.get(include=["documents", "metadatas"])
@@ -110,6 +157,8 @@ def query_chunks(question: str, top_k: int = 5, vector_weight: float = 0.65) -> 
             doc = all_docs[index]
             metadata = all_metas[index] if index < len(all_metas) else {}
             metadata = metadata or {}
+            if any(metadata.get(key) != value for key, value in filters.items()):
+                continue
             source = metadata.get("source", "unknown")
             chunk_id = metadata.get("chunk_id", -1)
             key = (str(source), int(chunk_id), doc)
@@ -118,6 +167,8 @@ def query_chunks(question: str, top_k: int = 5, vector_weight: float = 0.65) -> 
                 "source": source,
                 "chunk_id": chunk_id,
                 "text": doc,
+                "locator": f"chunk {chunk_id}",
+                "snippet": doc[:240],
             })
 
     fused_scores: dict[tuple[str, int, str], float] = {}
