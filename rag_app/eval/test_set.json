@@ -1,40 +1,48 @@
 [
   {
-    "id": "sku_lookup",
-    "query": "What is the SKU for the blue insulated bottle?",
-    "expected_answer": "BOTTLE-BLUE-750",
-    "expected_source": "example_catalog.xlsx",
-    "expected_keywords": ["BOTTLE-BLUE-750"],
+    "id": "windbreaker_price_material",
+    "query": "What is the price and material of SKU FCH-JKT-204?",
+    "expected_answer": "FCH-JKT-204 costs INR 3,499 and is made of recycled nylon.",
+    "expected_source": "dummy_catalog.csv",
+    "expected_keywords": ["3499", "recycled nylon"],
     "type": "exact_match"
   },
   {
-    "id": "price_lookup",
-    "query": "What is the listed price of the trail mug?",
-    "expected_answer": "$24.00",
-    "expected_source": "example_catalog.xlsx",
-    "expected_keywords": ["$24.00"],
+    "id": "bottle_stock_status",
+    "query": "What is the stock status of SKU FCH-BTL-412?",
+    "expected_answer": "FCH-BTL-412 is out_of_stock.",
+    "expected_source": "dummy_catalog.csv",
+    "expected_keywords": ["FCH-BTL-412", "out_of_stock"],
     "type": "exact_match"
   },
   {
-    "id": "returns_summary",
-    "query": "Summarize the return policy.",
-    "expected_answer": "Unused items may be returned within 30 days in their original packaging.",
-    "expected_source": "example_returns_policy.pdf",
-    "expected_keywords": ["30 days", "original packaging"],
+    "id": "exchange_policy_fee",
+    "query": "What is the exchange window and fee, and when is the fee waived?",
+    "expected_answer": "Request an exchange within 10 calendar days of delivery. One exchange is allowed per item for INR 99; the fee is waived if the item arrived damaged or incorrect.",
+    "expected_source": "dummy_policy.md",
+    "expected_keywords": ["10 calendar days", "INR 99", "damaged or incorrect"],
     "type": "conceptual"
   },
   {
-    "id": "materials_summary",
-    "query": "What benefits does the guide attribute to recycled nylon?",
-    "expected_answer": "The guide describes recycled nylon as lightweight and water-resistant.",
-    "expected_source": "example_product_guide.pdf",
-    "expected_keywords": ["lightweight", "water-resistant"],
+    "id": "free_shipping_threshold",
+    "query": "What order value qualifies for free standard shipping?",
+    "expected_answer": "Standard shipping is free on merchandise orders of INR 1,999 or more.",
+    "expected_source": "dummy_policy.md",
+    "expected_keywords": ["INR 1,999", "free"],
     "type": "conceptual"
   },
   {
-    "id": "out_of_scope_revenue",
-    "query": "What was Fetchie's total revenue in fiscal year 2024?",
-    "expected_answer": "The provided documents do not specify Fetchie's fiscal-year 2024 revenue.",
+    "id": "same_day_delivery",
+    "query": "Is same-day delivery available in Mumbai?",
+    "expected_answer": "The sample documents do not specify same-day delivery availability in Mumbai.",
+    "expected_source": "",
+    "expected_keywords": [],
+    "type": "unanswerable"
+  },
+  {
+    "id": "cryptocurrency_payment",
+    "query": "Can customers pay with cryptocurrency?",
+    "expected_answer": "The sample documents do not state whether cryptocurrency payments are accepted.",
     "expected_source": "",
     "expected_keywords": [],
     "type": "unanswerable"

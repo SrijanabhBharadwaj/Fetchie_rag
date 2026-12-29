@@ -1,0 +1,7 @@
+sku,product_name,category,material,price_inr,stock_status,warranty_months
+FCH-TEE-101,Everyday Organic Cotton Tee,Apparel,Organic cotton,1299,in_stock,3
+FCH-JKT-204,Recycled Nylon Windbreaker,Outerwear,Recycled nylon,3499,low_stock,6
+FCH-TOT-310,Heavyweight Canvas Tote,Bags,Cotton canvas,899,in_stock,1
+FCH-BTL-412,Stainless Steel Bottle,Accessories,Stainless steel,1499,out_of_stock,12
+FCH-CAP-508,Recycled Fabric Cap,Accessories,Recycled polyester,999,in_stock,3
+FCH-SCK-615,Merino Blend Crew Socks,Apparel,Merino wool blend,1099,low_stock,3
