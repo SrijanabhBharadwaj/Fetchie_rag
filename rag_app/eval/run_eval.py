@@ -1,3 +1,4 @@
+import argparse
 import csv
 import json
 import logging
@@ -165,10 +166,10 @@ def print_summary(rows: list[dict]) -> None:
         )
 
 
-def run_evaluation() -> None:
+def run_evaluation(retrieval_only: bool = False) -> None:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
     test_cases = load_test_cases()
-    api_key = get_api_key()
+    api_key = "" if retrieval_only else get_api_key()
     client = None
     client_error = ""
     if api_key:
@@ -205,23 +206,26 @@ def run_evaluation() -> None:
                     top_k=config["top_k"],
                     vector_weight=config["vector_weight"],
                 )
-                answer = generate_grounded_answer(test_case["query"], chunks)
-                row["latency_s"] = round(time.perf_counter() - started_at, 3)
                 row["hit_at_k"], row["mrr"] = retrieval_metrics(chunks, test_case)
-                row["generated_answer"] = answer
+                if retrieval_only:
+                    row["latency_s"] = round(time.perf_counter() - started_at, 3)
+                else:
+                    answer = generate_grounded_answer(test_case["query"], chunks)
+                    row["latency_s"] = round(time.perf_counter() - started_at, 3)
+                    row["generated_answer"] = answer
 
-                if not api_key:
-                    raise RuntimeError("GEMINI_API_KEY is not configured.")
-                if answer.startswith("Gemini API error:"):
-                    raise RuntimeError(answer)
-                if client_error:
-                    raise RuntimeError(
-                        f"Gemini judge client initialization failed: {client_error}"
-                    )
-                if client is None:
-                    raise RuntimeError("Gemini judge client could not be initialized.")
+                    if not api_key:
+                        raise RuntimeError("GEMINI_API_KEY is not configured.")
+                    if answer.startswith("Gemini API error:"):
+                        raise RuntimeError(answer)
+                    if client_error:
+                        raise RuntimeError(
+                            f"Gemini judge client initialization failed: {client_error}"
+                        )
+                    if client is None:
+                        raise RuntimeError("Gemini judge client could not be initialized.")
 
-                row.update(judge_answer(client, test_case, answer, chunks))
+                    row.update(judge_answer(client, test_case, answer, chunks))
             except Exception as exc:
                 if row["latency_s"] == "":
                     row["latency_s"] = round(time.perf_counter() - started_at, 3)
@@ -233,6 +237,8 @@ def run_evaluation() -> None:
                     row["error"],
                 )
             rows.append(row)
+            if not retrieval_only:
+                time.sleep(9)
 
     with RESULTS_PATH.open("w", newline="", encoding="utf-8") as results_file:
         writer = csv.DictWriter(results_file, fieldnames=CSV_FIELDS)
@@ -242,5 +248,16 @@ def run_evaluation() -> None:
     print(f"\nSaved {len(rows)} evaluation rows to {RESULTS_PATH}")
 
 
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Evaluate RAG retrieval and answers.")
+    parser.add_argument(
+        "--retrieval-only",
+        action="store_true",
+        help="Evaluate retrieval locally without calling Gemini.",
+    )
+    args = parser.parse_args()
+    run_evaluation(retrieval_only=args.retrieval_only)
+
+
 if __name__ == "__main__":
-    run_evaluation()
+    main()
