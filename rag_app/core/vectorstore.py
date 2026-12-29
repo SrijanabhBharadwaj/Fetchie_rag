@@ -30,9 +30,11 @@ def get_collection():
 
 
 def chunk_text(text: str, size: int = CHUNK_SIZE, overlap: int = CHUNK_OVERLAP) -> list[str]:
+    """Split normalized text into overlapping chunks to preserve boundary context."""
     cleaned = " ".join(text.split())
     if not cleaned:
         return []
+    # Advance by the non-overlapping portion so adjacent chunks retain context.
     step = max(1, size - overlap)
     chunks = []
     for start in range(0, len(cleaned), step):
@@ -42,21 +44,6 @@ def chunk_text(text: str, size: int = CHUNK_SIZE, overlap: int = CHUNK_OVERLAP) 
         if start + size >= len(cleaned):
             break
     return chunks
-
-
-def upsert_document(filename: str, raw_bytes: bytes, text: str) -> int:
-    chunks = chunk_text(text)
-    if not chunks:
-        return 0
-
-    file_hash = hashlib.sha256(raw_bytes).hexdigest()[:16]
-    ids = [f"{file_hash}_{i}" for i in range(len(chunks))]
-    metadatas = [{"source": filename, "chunk_id": i, "file_hash": file_hash} for i in range(len(chunks))]
-    embeddings = get_embedder().encode(chunks, normalize_embeddings=True).tolist()
-
-    col = get_collection()
-    col.upsert(ids=ids, documents=chunks, embeddings=embeddings, metadatas=metadatas)
-    return len(chunks)
 
 
 def upsert_chunks(filename: str, text: str, doc_type: str = "general") -> int:
@@ -107,6 +94,7 @@ def query_chunks(
         return []
 
     filters = filters or {}
+    # The slider weight favors vector search; BM25 receives the remaining weight.
     vector_weight = min(1.0, max(0.0, vector_weight))
     bm25_weight = 1.0 - vector_weight
     candidate_count = min(count, max(top_k * 3, top_k))
@@ -172,6 +160,7 @@ def query_chunks(
             })
 
     fused_scores: dict[tuple[str, int, str], float] = {}
+    # Reciprocal Rank Fusion adds weighted inverse-rank scores from both rankings.
     rank_constant = 60
 
     for rank, key in enumerate(vector_ranking, start=1):
@@ -195,24 +184,9 @@ def _bm25_tokens(text: str) -> list[str]:
     return re.findall(r"[A-Za-z0-9]+(?:'[A-Za-z0-9]+)?", text.lower())
 
 
-def list_indexed_sources() -> dict[str, int]:
-    col = get_collection()
-    if col.count() == 0:
-        return {}
-    data = col.get(include=["metadatas"])
-    counts: dict[str, int] = {}
-    for meta in data.get("metadatas", []):
-        src = (meta or {}).get("source", "unknown")
-        counts[src] = counts.get(src, 0) + 1
-    return dict(sorted(counts.items()))
-
-
 def clear_collection() -> None:
     global _CHROMA_CLIENT
     client = _CHROMA_CLIENT or chromadb.PersistentClient(path=CHROMA_DIR)
     _CHROMA_CLIENT = client
-    try:
-        client.delete_collection(COLLECTION_NAME)
-    except Exception:
-        pass
+    client.delete_collection(COLLECTION_NAME)
     client.get_or_create_collection(name=COLLECTION_NAME)

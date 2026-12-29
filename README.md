@@ -1,10 +1,6 @@
-# RAG Document Chat
-
 # Fetchie — RAG Document Chat
 
 **Live Demo:** [https://app-ea405e9b726bad58.up.railway.app/](https://app-ea405e9b726bad58.up.railway.app/)
-
-A Retrieval-Augmented Generation (RAG) chat app for asking grounded questions about PDFs, Word documents, text files, Markdown files, and spreadsheets.
 
 A local Retrieval-Augmented Generation (RAG) chat app for asking grounded questions about PDFs, Word documents, text files, Markdown files, and spreadsheets.
 

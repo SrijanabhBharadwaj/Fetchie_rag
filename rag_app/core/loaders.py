@@ -67,17 +67,6 @@ def load_uploaded_file(uploaded_file) -> tuple[str, str | None]:
     return "", "Unsupported file."
 
 
-def _dataframe_to_text(label: str, df: pd.DataFrame) -> str:
-    if df.empty:
-        return ""
-    lines = [f"[{label}] Columns: {', '.join(str(c) for c in df.columns)}"]
-    for idx, row in df.iterrows():
-        pairs = [f"{col}={val}" for col, val in row.items() if pd.notna(val)]
-        if pairs:
-            lines.append(f"Row {idx + 1}: " + "; ".join(pairs))
-    return "\n".join(lines)
-
-
 def classify_doc_type(filename: str) -> str:
     name = filename.lower()
     if any(k in name for k in ("catalog", "sku", "inventory", "product", "merch")):

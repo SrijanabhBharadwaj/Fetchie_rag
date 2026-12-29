@@ -6,8 +6,7 @@ def generate_grounded_answer(question: str, chunks: list[dict]) -> str:
     api_key = get_api_key()
     if not api_key:
         return (
-            "Gemini is not configured yet. Add `GEMINI_API_KEY=your_key_here` "
-            "to `rag_app/.env`, then restart the app."
+            "Gemini is not configured. Set `GEMINI_API_KEY` in the project's `.env` file."
         )
 
     if not chunks:
@@ -41,7 +40,6 @@ def generate_answer(
     top_k: int = 6,
     vector_weight: float = 0.5,
     filters: dict | None = None,
-    history: list[dict] | None = None,
 ) -> tuple[str, list[dict]]:
     from core.vectorstore import query_chunks
 

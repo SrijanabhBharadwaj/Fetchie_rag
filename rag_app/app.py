@@ -105,7 +105,6 @@ if prompt := st.chat_input("Ask a question..."):
                 top_k=top_k,
                 vector_weight=vector_weight,
                 filters=filters or None,
-                history=st.session_state.messages[-7:-1],
             )
         st.markdown(answer)
         if sources_used:
