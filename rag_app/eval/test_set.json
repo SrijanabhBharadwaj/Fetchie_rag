@@ -1,0 +1,42 @@
+[
+  {
+    "id": "sku_lookup",
+    "query": "What is the SKU for the blue insulated bottle?",
+    "expected_answer": "BOTTLE-BLUE-750",
+    "expected_source": "example_catalog.xlsx",
+    "expected_keywords": ["BOTTLE-BLUE-750"],
+    "type": "exact_match"
+  },
+  {
+    "id": "price_lookup",
+    "query": "What is the listed price of the trail mug?",
+    "expected_answer": "$24.00",
+    "expected_source": "example_catalog.xlsx",
+    "expected_keywords": ["$24.00"],
+    "type": "exact_match"
+  },
+  {
+    "id": "returns_summary",
+    "query": "Summarize the return policy.",
+    "expected_answer": "Unused items may be returned within 30 days in their original packaging.",
+    "expected_source": "example_returns_policy.pdf",
+    "expected_keywords": ["30 days", "original packaging"],
+    "type": "conceptual"
+  },
+  {
+    "id": "materials_summary",
+    "query": "What benefits does the guide attribute to recycled nylon?",
+    "expected_answer": "The guide describes recycled nylon as lightweight and water-resistant.",
+    "expected_source": "example_product_guide.pdf",
+    "expected_keywords": ["lightweight", "water-resistant"],
+    "type": "conceptual"
+  },
+  {
+    "id": "out_of_scope_revenue",
+    "query": "What was Fetchie's total revenue in fiscal year 2024?",
+    "expected_answer": "The provided documents do not specify Fetchie's fiscal-year 2024 revenue.",
+    "expected_source": "",
+    "expected_keywords": [],
+    "type": "unanswerable"
+  }
+]
